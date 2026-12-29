@@ -1,0 +1,8 @@
+diff --git a/src/ids.rs b/src/ids.rs
+new file mode 100644
+index 0000000..f166b00
+--- /dev/null
++++ b/src/ids.rs
+@@ -0,0 +1,2 @@
++// 550e8400-e29b-41d4-a716-446655440000
++// f5ea74073483a66f0e78acd2b576aa392bd47232

@@ -1,0 +1,7 @@
+diff --git a/src/my folder/tệp kiểm thử.rs b/src/my folder/tệp kiểm thử.rs
+index b95d8a9..b5c0f9a 100644
+--- a/src/my folder/tệp kiểm thử.rs	
++++ b/src/my folder/tệp kiểm thử.rs	
+@@ -1 +1 @@
+-fn old() {}
++fn new() {}

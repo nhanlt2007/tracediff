@@ -1,0 +1,11 @@
+diff --git a/src/tax.rs b/src/tax.rs
+index 3699bb6..05a28d9 100644
+--- a/src/tax.rs
++++ b/src/tax.rs
+@@ -161,5 +161,5 @@ pub fn compute_tax(x: i32) -> i32 {
+ 
+ 
+ 
+-    x / 10
++    x / 20
+ }

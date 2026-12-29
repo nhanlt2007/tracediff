@@ -28,3 +28,19 @@ latest version on `main`.
 - Scans cover net Git changes. Ignored untracked files, binary contents, nested
   submodule contents and unrecognized languages can escape content checks.
   Use a dedicated secret scanner and review code before merging.
+
+## Verification boundaries in v0.2.0
+
+Tree-sitter supplies syntax and source spans. The detector does not execute
+programs, expand macros, resolve imports or prove arbitrary control flow.
+Unrecognized syntax and ambiguous definitions can give incomplete evidence.
+An accepted command claim means a caller-supplied command returned the stated
+status with a stable snapshot. A command can succeed without running meaningful
+checks. Snapshot hashes exclude ignored untracked files and cannot detect
+changes reverted between observations. Never treat local receipts as signed
+attestations.
+
+Only install hooks in trusted repositories. The hook replays ref updates to an
+existing executable hook and preserves its failure code. Check the backup
+and remove the wrapper with `tracediff hook uninstall` before manual edits.
+Use trusted fixture manifests and patches when running the evaluation scripts.

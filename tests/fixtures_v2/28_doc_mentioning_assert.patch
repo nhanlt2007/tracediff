@@ -1,0 +1,10 @@
+diff --git a/lib.py b/lib.py
+index eb04e67..48223f8 100644
+--- a/lib.py
++++ b/lib.py
+@@ -1 +1,4 @@
+-"""Example"""
++"""How assert_eq! works
++assert_eq!(x, 1)
++assert!(true)
++"""

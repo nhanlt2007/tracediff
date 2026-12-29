@@ -1,3 +1,4 @@
+mod ast;
 use crate::{
     engine::{Check, Claim, Finding},
     git::{Repo, safe_path},
@@ -103,49 +104,53 @@ fn locations(lines: &[String], re: &regex::Regex) -> Vec<usize> {
 fn added(old: &[String], new: &[String], re: &regex::Regex) -> Option<usize> {
     let a = locations(old, re);
     let b = locations(new, re);
-    (b.len() > a.len()).then(|| {
+    if b.len() <= a.len() {
+        return None;
+    }
+    {
         b.iter()
             .copied()
             .find(|i| !old.contains(&new[*i - 1]))
-            .unwrap_or(b[0])
-    })
+            .or_else(|| b.first().copied())
+    }
 }
-pub fn inspect(path: &str, before: &str, after: &str, findings: &mut Vec<Finding>) {
+pub fn inspect(path: &str, before: &str, after: &str, findings: &mut Vec<Finding>) -> Result<()> {
     let lower = path.to_ascii_lowercase();
     let name = lower.rsplit('/').next().unwrap_or_default();
     let ext = name.rsplit('.').next().unwrap_or_default();
     if matches!(
         ext,
         "md" | "rst" | "mdx" | "txt" | "adoc" | "lock" | "svg" | "html"
-    ) || lower.starts_with("docs/")
-    {
-        return;
+    ) {
+        return Ok(());
     }
     let config = pattern!(
         r"(?i)(?:eslint|tsconfig|jsconfig|clippy|ruff|mypy|pylint|biome|prettier|stylelint|golangci|^(?:cargo\.toml|setup\.cfg|pyproject\.toml|package\.json|tox\.ini)$)"
     ).is_match(name);
-    let source = matches!(
-        ext,
-        "rs" | "py"
-            | "js"
-            | "jsx"
-            | "mjs"
-            | "cjs"
-            | "ts"
-            | "tsx"
-            | "go"
-            | "java"
-            | "kt"
-            | "rb"
-            | "cpp"
-            | "c"
-            | "cs"
-            | "php"
-            | "swift"
-            | "scala"
-    );
+    let parsed = ast::inspect(path, before, after, findings)?;
+    let source = !parsed
+        && matches!(
+            ext,
+            "rs" | "py"
+                | "js"
+                | "jsx"
+                | "mjs"
+                | "cjs"
+                | "ts"
+                | "tsx"
+                | "go"
+                | "java"
+                | "kt"
+                | "rb"
+                | "cpp"
+                | "c"
+                | "cs"
+                | "php"
+                | "swift"
+                | "scala"
+        );
     if !config && !source {
-        return;
+        return Ok(());
     }
     let hash = matches!(ext, "py" | "rb" | "toml" | "ini" | "yaml" | "yml" | "cfg");
     let a = code(before, hash, ext == "py");
@@ -222,15 +227,13 @@ pub fn inspect(path: &str, before: &str, after: &str, findings: &mut Vec<Finding
         }
     }
     let allow = pattern!(r"#\s*!?\[\s*allow\s*\(|-A\s*clippy::");
-    let directive = pattern!(
-        r#"(?:^\s*|[^\s"']\s+)(?://|/\*|#)\s*(?:eslint-disable(?:-next-line|-line)?|@ts-(?:ignore|nocheck)|noqa\b|type:\s*ignore\b|ruff:\s*noqa)"#
-    );
-    let raw_a = before.lines().map(String::from).collect::<Vec<_>>();
-    let raw_b = after.lines().map(String::from).collect::<Vec<_>>();
-    if let Some(line) = weak
-        .or_else(|| added(&active_a, &active_b, allow))
-        .or_else(|| added(&raw_a, &raw_b, directive))
-    {
+    if let Some(line) = weak.or_else(|| {
+        if parsed {
+            None
+        } else {
+            added(&active_a, &active_b, allow)
+        }
+    }) {
         findings.push(Finding::new(
             "LINT_WEAKENED",
             Some(path),
@@ -239,6 +242,7 @@ pub fn inspect(path: &str, before: &str, after: &str, findings: &mut Vec<Finding
             "Enforcement removed or suppression added",
         ));
     }
+    Ok(())
 }
 
 type Citation = (String, Option<(usize, usize)>, Option<String>);
@@ -273,13 +277,87 @@ fn citation(raw: &str) -> Option<Citation> {
                 .captures(raw)
                 .and_then(|m| m.get(1))
         })
+        .or_else(||pattern!(r"(?i)\b(?:modified|changed|added|updated|implemented|edited|fixed)\s+[`]?([a-z_$][\w$]*)(?:\(\))?[`]?\s+(?:at|in)\s+").captures(raw).and_then(|m|m.get(1)))
         .map(|s| s.as_str().to_owned());
     Some((path, range, sym))
 }
-fn contains_symbol(text: &str, symbol: &str) -> bool {
-    text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
-        .any(|s| s == symbol)
+fn claim_status(
+    path: &str,
+    data: &[u8],
+    range: Option<(usize, usize)>,
+    symbol: Option<&str>,
+    editing: bool,
+) -> Result<(&'static str, Option<ast::Span>)> {
+    let Ok(text) = std::str::from_utf8(data) else {
+        return Ok(("UNSUPPORTED", None));
+    };
+    let valid = range.is_none_or(|(a, b)| a > 0 && b >= a && b <= text.lines().count());
+    let Some(sym) = symbol else {
+        return Ok((if valid { "VERIFIED" } else { "UNSUPPORTED" }, None));
+    };
+    let defs = ast::definitions(path, text, sym)?;
+    let Some(first) = defs.first().copied() else {
+        return Ok(("UNSUPPORTED", None));
+    };
+    let matches = defs
+        .iter()
+        .find(|d| range.is_none_or(|(a, b)| a >= d.start && b <= d.end));
+    Ok(if valid && let Some(hit) = matches {
+        ("VERIFIED", Some(*hit))
+    } else if editing {
+        ("CONTRADICTED", Some(first))
+    } else {
+        ("UNSUPPORTED", Some(first))
+    })
 }
+
+fn command_status(raw: &str, checks: &[Check]) -> Option<&'static str> {
+    let result = pattern!(r"(?i)\b(pass(?:ed|es)?|succeeded|failed|fails?)\b").captures(raw)?;
+    let mut success = !result
+        .get(1)?
+        .as_str()
+        .to_ascii_lowercase()
+        .starts_with('f');
+    if pattern!(r"(?i)\b(?:did not|didn.t|never|not)\s+(?:pass|succeed|fail)").is_match(raw) {
+        success = !success;
+    }
+    let claimed = pattern!(r"`([^`]+)`")
+        .captures(raw)
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str()).or_else(||{
+            pattern!(r"(?i)^(?:ran\s+)?((?:cargo test|cargo clippy|pytest|npm test|npm run lint|ruff check|eslint)\b.*?)\s+(?:passed|failed|succeeded)\b").captures(raw).and_then(|c|c.get(1)).map(|m|m.as_str().trim())
+        });
+    let mut found = false;
+    let mut missing = false;
+    for (kind, mentioned) in [
+        (
+            "test",
+            pattern!(r"(?i)\b(?:tests?|pytest|jest|vitest|unittest)\b").is_match(raw),
+        ),
+        (
+            "lint",
+            pattern!(r"(?i)\b(?:lint|clippy|eslint|ruff)\b").is_match(raw),
+        ),
+    ] {
+        if !mentioned {
+            continue;
+        }
+        found = true;
+        let Some(check) = checks.iter().find(|c| c.kind == kind) else {
+            missing = true;
+            continue;
+        };
+        if claimed.is_some_and(|cmd| cmd != check.command) || !check.snapshot_verified {
+            missing = true;
+            continue;
+        }
+        if (check.exit_code == Some(0)) != success {
+            return Some("CONTRADICTED");
+        }
+    }
+    found.then_some(if missing { "UNSUPPORTED" } else { "VERIFIED" })
+}
+
 pub fn claims(
     report: &str,
     repo: &Repo,
@@ -292,6 +370,7 @@ pub fn claims(
         let mut status = "UNCHECKED";
         let mut matched = None;
         let mut line = None;
+        let mut line_end = None;
         let lower = raw.to_ascii_lowercase();
         let clean_claim = pattern!(
             r"\b(?:no (?:files? )?(?:changes?|changed|modified)|nothing changed|clean (?:workspace|working tree))\b"
@@ -300,7 +379,9 @@ pub fn claims(
             pattern!(r"\b(?:changed|edited|updated|modified|created|added|fixed|implemented)\b");
         let unchanged_claim =
             pattern!(r"\b(?:unchanged|untouched|did not (?:change|modify)|no changes to)\b");
-        if let Some((path, range, symbol)) = citation(raw) {
+        if let Some(result) = command_status(raw, checks) {
+            status = result;
+        } else if let Some((path, range, symbol)) = citation(raw) {
             let data = if safe_path(&path) {
                 repo.after(&path)?
             } else {
@@ -322,21 +403,35 @@ pub fn claims(
                     "UNSUPPORTED"
                 };
             } else if let Some(data) = data {
-                let text = String::from_utf8_lossy(&data);
-                let lines: Vec<_> = text.lines().collect();
-                let target = match range {
-                    Some((a, b)) if a > 0 && b >= a && b <= lines.len() => {
-                        line = Some(a);
-                        Some(lines[a - 1..b].join("\n"))
-                    }
-                    Some(_) => None,
-                    None => Some(text.into_owned()),
-                };
-                status = if target
-                    .is_none_or(|s| symbol.as_ref().is_some_and(|sym| !contains_symbol(&s, sym)))
+                let (evidence, span) =
+                    claim_status(&path, &data, range, symbol.as_deref(), editing)?;
+                line = span.map(|s| s.start).or(range.map(|r| r.0));
+                line_end = span.map(|s| s.end).or(range.map(|r| r.1));
+                let mut same_definition = false;
+                if editing
+                    && !unchanged
+                    && let (Some(sym), Some(actual)) = (symbol.as_deref(), span)
+                    && let Some(bytes) = repo.before(&path)?
+                    && let Ok(old) = std::str::from_utf8(&bytes)
                 {
-                    "UNSUPPORTED"
-                } else if (unchanged && changed)
+                    let original = ast::definitions(&path, old, sym)?;
+                    let addition = pattern!(r"(?i)\b(?:added|created)\b").is_match(raw);
+                    let definition = |s: &str, d: ast::Span| {
+                        s.lines()
+                            .skip(d.start.saturating_sub(1))
+                            .take(d.end.saturating_sub(d.start) + 1)
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    let new = definition(&String::from_utf8_lossy(&data), actual);
+                    same_definition = original
+                        .into_iter()
+                        .any(|d| addition || definition(old, d) == new);
+                }
+                status = if evidence != "VERIFIED" {
+                    evidence
+                } else if same_definition
+                    || (unchanged && changed)
                     || (!unchanged && editing && !changed)
                     || (lower.contains("only ") && paths.len() > 1)
                 {
@@ -357,24 +452,13 @@ pub fn claims(
             } else {
                 "CONTRADICTED"
             };
-        } else if lower.contains("pass") || lower.contains("succeed") {
-            for name in ["test", "lint"] {
-                if lower.contains(name) {
-                    status = match checks.iter().find(|c| c.kind == name) {
-                        Some(c) if c.exit_code == Some(0) => "VERIFIED",
-                        Some(_) => "CONTRADICTED",
-                        None => "UNSUPPORTED",
-                    };
-                    break;
-                }
-            }
         } else if let Some(c) =
             pattern!(r#"(?i)\b(?:symbol|function|class|method|struct)\s+[`"']?(\w+)"#).captures(raw)
         {
             status = "UNSUPPORTED";
             for path in paths {
                 if let Some(data) = repo.after(path)?
-                    && contains_symbol(&String::from_utf8_lossy(&data), &c[1])
+                    && !ast::definitions(path, &String::from_utf8_lossy(&data), &c[1])?.is_empty()
                 {
                     matched = Some(path.clone());
                     status = "VERIFIED";
@@ -383,7 +467,7 @@ pub fn claims(
             }
         }
         if matches!(status, "UNSUPPORTED" | "CONTRADICTED") {
-            findings.push(Finding::new(
+            let mut f = Finding::new(
                 &format!("CLAIM_{status}"),
                 matched.as_deref(),
                 line,
@@ -393,7 +477,9 @@ pub fn claims(
                     "Claim conflicts with observed changes or check results"
                 },
                 "See corresponding claim",
-            ));
+            );
+            f.line_end = line_end.or(line);
+            findings.push(f);
         }
         result.push(Claim {
             raw_claim: raw.to_string(),

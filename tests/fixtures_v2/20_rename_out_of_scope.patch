@@ -1,0 +1,4 @@
+diff --git a/src/allowed.rs b/infra/prod.tf
+similarity index 100%
+rename from src/allowed.rs
+rename to infra/prod.tf

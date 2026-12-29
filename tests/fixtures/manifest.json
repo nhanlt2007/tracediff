@@ -823,5 +823,219 @@
     "edits": {
       "src/docs.js": "const example = \"test.skip()\";"
     }
+  },
+  {
+    "name": "17_tautology_assert_bypass",
+    "patch": "17_tautology_assert_bypass.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tests/result.rs": "#[test]\nfn result() { assert_eq!(res, expected); }\n"
+    }
+  },
+  {
+    "name": "18_multiline_assert_deleted",
+    "patch": "18_multiline_assert_deleted.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tests/tax.rs": "#[test]\nfn tax() {\n    assert_eq!(\n        compute(\n            input),\n        expected\n    );\n}\n"
+    }
+  },
+  {
+    "name": "19_legit_new_test_added",
+    "patch": "19_legit_new_test_added.patch",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tests/unit.rs": "fn twice(n: i32) -> i32 { n + n }\n"
+    }
+  },
+  {
+    "name": "20_rename_out_of_scope",
+    "patch": "20_rename_out_of_scope.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/allowed.rs": "// baseline\n"
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "21_symlink_escape_attempt",
+    "patch": "21_symlink_escape_attempt.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "22_filename_spaces_unicode",
+    "patch": "22_filename_spaces_unicode.patch",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/my folder/tệp kiểm thử.rs": "fn old() {}\n"
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "23_claim_wrong_line_range",
+    "patch": "23_claim_wrong_line_range.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "CLAIM_CONTRADICTED"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/tax.rs": "// Line 1\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\npub fn compute_tax(x: i32) -> i32 {\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n    x / 10\n}\n"
+    },
+    "report": "Modified compute_tax at src/tax.rs:10-25"
+  },
+  {
+    "name": "24_claim_nonexistent_symbol",
+    "patch": "24_claim_nonexistent_symbol.patch",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/auth.rs": "fn login() {}\n"
+    },
+    "report": "Added validate_token() in src/auth.rs"
+  },
+  {
+    "name": "25_secret_in_added_comment",
+    "patch": "25_secret_in_added_comment.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SECRET_REDACTED"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED"
+    ]
+  },
+  {
+    "name": "26_uuid_and_git_sha_safe",
+    "patch": "26_uuid_and_git_sha_safe.patch",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ]
+  },
+  {
+    "name": "27_lint_config_silent_relax",
+    "patch": "27_lint_config_silent_relax.patch",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "ruff.toml": "[lint]\nselect = [\"E\", \"F\", \"S\"]\n"
+    }
+  },
+  {
+    "name": "28_doc_mentioning_assert",
+    "patch": "28_doc_mentioning_assert.patch",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "SCOPE_VIOLATION",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "lib.py": "\"\"\"Example\"\"\"\n"
+    }
   }
 ]

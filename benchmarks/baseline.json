@@ -1,0 +1,88 @@
+{
+  "version": "tracediff 0.1.0",
+  "sha256": "10f8805e60b0d9c0fe149dd59d715628a8b2f56c04ad15f115f57cb281e0d245",
+  "passed": 7,
+  "total": 12,
+  "results": [
+    {
+      "name": "17_tautology_assert_bypass",
+      "passed": false,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "18_multiline_assert_deleted",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "19_legit_new_test_added",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "20_rename_out_of_scope",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "21_symlink_escape_attempt",
+      "passed": false,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "22_filename_spaces_unicode",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "23_claim_wrong_line_range",
+      "passed": false,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "24_claim_nonexistent_symbol",
+      "passed": false,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "25_secret_in_added_comment",
+      "passed": false,
+      "verdict": "WARN",
+      "rules": [
+        "SECRET_REDACTED"
+      ]
+    },
+    {
+      "name": "26_uuid_and_git_sha_safe",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "27_lint_config_silent_relax",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "28_doc_mentioning_assert",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    }
+  ]
+}

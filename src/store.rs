@@ -128,31 +128,66 @@ pub fn format(r: &Receipt, fmt: Format) -> Result<String> {
             )?;
         }
     }
-    for f in &r.findings {
+    if !r.findings.is_empty() {
         writeln!(
             s,
-            "\n- **{}** `{}` · `{}{}` — {}",
-            f.severity,
-            f.rule_id,
-            escape(f.file.as_deref().unwrap_or("report")),
-            f.line_start.map(|n| format!(":{n}")).unwrap_or_default(),
-            escape(&f.message)
+            "\n| Severity | Rule | Location | Evidence |\n|---|---|---|---|"
         )?;
+        for f in &r.findings {
+            let lines = match (f.line_start, f.line_end) {
+                (Some(a), Some(b)) if a != b => format!(":{a}-{b}"),
+                (Some(n), _) => format!(":{n}"),
+                _ => String::new(),
+            };
+            writeln!(
+                s,
+                "| **{}** | `{}` | `{}{}` | {} · {} |",
+                f.severity,
+                f.rule_id,
+                escape(f.file.as_deref().unwrap_or("report")),
+                lines,
+                escape(&f.message),
+                escape(&f.evidence)
+            )?;
+        }
     }
-    for c in &r.claims {
-        writeln!(s, "\n- **{}** · `{}`", c.status, escape(&c.raw_claim))?;
+    if !r.claims.is_empty() {
+        writeln!(s, "\n| Status | Claim | Matched path |\n|---|---|---|")?;
+        for c in &r.claims {
+            writeln!(
+                s,
+                "| **{}** | `{}` | `{}` |",
+                c.status,
+                escape(&c.raw_claim),
+                escape(c.matched_path.as_deref().unwrap_or("—"))
+            )?;
+        }
     }
-    for c in &r.checks {
+    if !r.checks.is_empty() {
         writeln!(
             s,
-            "\n- **{}** · `{}` · exit {} · {} ms",
-            c.kind,
-            escape(&c.command),
-            c.exit_code
-                .map(|n| n.to_string())
-                .unwrap_or_else(|| "signal".into()),
-            c.elapsed_ms
+            "\n| Check | Command | Exit | Snapshot | Time |\n|---|---|---:|---|---:|"
         )?;
+        for c in &r.checks {
+            writeln!(
+                s,
+                "| **{}** | `{}` | {} | {} | {} ms |",
+                c.kind,
+                escape(&c.command),
+                c.exit_code
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "signal".into()),
+                if c.snapshot_verified {
+                    "unchanged"
+                } else {
+                    "changed"
+                },
+                c.elapsed_ms
+            )?;
+        }
+    }
+    if !r.ignored_rules.is_empty() {
+        writeln!(s, "\nIgnored rules · `{}`", r.ignored_rules.join(", "))?;
     }
     Ok(s)
 }

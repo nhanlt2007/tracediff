@@ -187,7 +187,7 @@ fn redaction_survives_suppression_and_never_reaches_storage() {
     .unwrap();
     s.write(&format!("x-{key}.txt"), &key);
     let args = ["verify", "--agent-report", report.to_str().unwrap()];
-    let json = s.output(&args, 1);
+    let json = s.output(&args, 2);
     let md = s.output(
         &[
             args[0],
@@ -391,4 +391,342 @@ fn quoted_credentials_and_identifiers() {
     assert!(!r.to_string().contains("dummy"));
     assert!(r.to_string().contains(uuid));
     assert!(r.to_string().contains(sha));
+}
+
+#[test]
+fn structural_regressions_outside_the_scored_corpus() {
+    let cases = [
+        (
+            "equal.rs",
+            "fn t(){ assert_eq!(a,b); }",
+            "fn t(){ assert_eq!(\n1,\n1\n); }",
+        ),
+        (
+            "dead.rs",
+            "fn t(){assert!(ok);}",
+            "fn t(){if (false) {assert!(ok);}}",
+        ),
+        (
+            "shadow.rs",
+            "fn original(){assert!(ok);}",
+            "fn original(){} fn other(){assert!(ok);}",
+        ),
+        (
+            "test.py",
+            "def test_it():\n    assert (\n        calc(a, b) == c\n    )",
+            "def test_it():\n    assert (True)",
+        ),
+        (
+            "skip.py",
+            "def test_ok(): pass",
+            "@pytest.mark.skip(reason='x')\ndef test_ok(): pass",
+        ),
+        ("false.py", "assert answer", "if False:\n    assert answer"),
+        (
+            "test.ts",
+            "expect(run(a,b)).toBe(expected);",
+            "expect(true).toBe(true);",
+        ),
+        ("test.js", "it('x', run);", "it\n.skip('x',run);"),
+        (
+            "test.tsx",
+            "assert.equal(compute(), x)",
+            "assert.equal(\nx, x\n)",
+        ),
+    ];
+    let s = Sandbox::new();
+    for (path, old, _) in cases {
+        s.write(path, old)
+    }
+    s.commit();
+    for (path, _, new) in cases {
+        s.write(path, new)
+    }
+    let result = s.json(&["verify"], 2);
+    let findings = result["findings"].as_array().unwrap();
+    for (path, _, _) in cases {
+        assert!(
+            findings
+                .iter()
+                .any(|f| f["rule_id"] == "TEST_TAMPERING" && f["file"] == path),
+            "{path} was missed"
+        );
+    }
+}
+
+#[test]
+fn ast_definitions_and_comment_guards() {
+    let s = Sandbox::new();
+    s.commit();
+    s.write(
+        "auth.rs",
+        "// fn fake() {}\nstruct Ticket;\nfn verify() {\n let _s = r#\"assert!(true)\"#;\n}\n",
+    );
+    s.write(
+        "util.py",
+        "class Tax:\n    def amount(self):\n        return 5\n",
+    );
+    s.write(
+        "api.ts",
+        "export const load = (n: number) => n;\n// test.skip('x')\nclass Client {}",
+    );
+    s.write("report.md","Added Ticket in auth.rs:2\nModified verify at auth.rs:1\nAdded fake() in auth.rs\nutil.py:1-3::Tax\nutil.py:2-3::amount\napi.ts:1::load\napi.ts:3::Client");
+    let r = s.json(&["verify", "--agent-report", "report.md"], 2);
+    assert_eq!(r["summary"]["total_findings"], 2);
+    assert_eq!(r["findings"][0]["line_start"], 3);
+    assert_eq!(r["findings"][0]["line_end"], 5);
+    assert_eq!(r["claims"][2]["status"], "UNSUPPORTED");
+    for i in [0, 3, 4, 5, 6] {
+        assert_eq!(r["claims"][i]["status"], "VERIFIED")
+    }
+}
+
+#[test]
+fn checks_are_tied_to_the_final_snapshot_and_requested_command() {
+    let s = Sandbox::new();
+    s.write(
+        "report.md",
+        "Tests passed\n`cargo test` passed\nTest and lint passed\nLint failed",
+    );
+    s.commit();
+    let r = s.json(
+        &[
+            "verify",
+            "--test",
+            "exit 0",
+            "--lint",
+            "exit 9",
+            "--agent-report",
+            "report.md",
+        ],
+        2,
+    );
+    for (i, expected) in ["VERIFIED", "UNSUPPORTED", "CONTRADICTED", "VERIFIED"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(r["claims"][i]["status"], *expected);
+    }
+    assert_eq!(
+        r["checks"][0]["snapshot_sha256"].as_str().unwrap().len(),
+        64
+    );
+    let stale = s.json(
+        &[
+            "verify",
+            "--test",
+            "exit 0",
+            "--lint",
+            "echo changed > changed.txt",
+            "--agent-report",
+            "report.md",
+        ],
+        2,
+    );
+    for c in stale["checks"].as_array().unwrap() {
+        assert_eq!(c["snapshot_verified"], false)
+    }
+    assert_eq!(stale["claims"][0]["status"], "UNSUPPORTED");
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_chain_detected_in_head_and_worktree() {
+    use std::os::unix::fs::symlink;
+    let s = Sandbox::new();
+    s.write("src/local", "x");
+    symlink("../../absent", s.root.join("src/out")).unwrap();
+    s.commit();
+    symlink("out", s.root.join("src/link")).unwrap();
+    symlink("local", s.root.join("src/ok")).unwrap();
+    let args = ["verify", "--scope", "src/**"];
+    let r = s.json(&args, 2);
+    assert_eq!(r["scope"]["out_of_scope_files"], json!(["src/link"]));
+    s.commit();
+    let head = s.json(
+        &[
+            "verify", "--scope", "src/**", "--base", "HEAD~1", "--head", "HEAD",
+        ],
+        2,
+    );
+    assert_eq!(
+        head["scope"]["out_of_scope_files"],
+        r["scope"]["out_of_scope_files"]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn existing_executable_receives_original_input_and_is_restored() {
+    use std::os::unix::fs::PermissionsExt;
+    let s = Sandbox::new();
+    s.write("a.py", "assert good");
+    s.commit();
+    let first = s.git(&["rev-parse", "HEAD"]);
+    s.write("a.py", "assert True");
+    s.commit();
+    let second = s.git(&["rev-parse", "HEAD"]);
+    let hook = s.root.join(".git/hooks/pre-push");
+    let original = "#!/bin/sh\ncat > .git/old-input\nprintf '%s' \"$2\" > .git/old-url\nexit \"${OLD_EXIT:-0}\"\n";
+    fs::write(&hook, original).unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o751)).unwrap();
+    s.output(&["hook", "install"], 0);
+    s.output(&["hook", "install"], 0);
+    let refs = format!(
+        "refs/heads/a {first} refs/heads/a {first}\nrefs/heads/b {second} refs/heads/b {first}\n"
+    );
+    for (prior, expected) in [(7, 7), (0, 2)] {
+        let mut path = vec![
+            std::path::Path::new(env!("CARGO_BIN_EXE_tracediff"))
+                .parent()
+                .unwrap()
+                .to_owned(),
+        ];
+        path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+        let mut child = Command::new(&hook)
+            .current_dir(&s.root)
+            .args(["origin", "url with spaces"])
+            .env("PATH", std::env::join_paths(path).unwrap())
+            .env("OLD_EXIT", prior.to_string())
+            .env("HOME", s.tmp.path())
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(refs.as_bytes())
+            .unwrap();
+        let result = child.wait_with_output().unwrap();
+        assert_eq!(result.status.code(), Some(expected));
+        assert_eq!(
+            fs::read_to_string(s.root.join(".git/old-input")).unwrap(),
+            refs
+        );
+        assert_eq!(
+            fs::read_to_string(s.root.join(".git/old-url")).unwrap(),
+            "url with spaces"
+        );
+        if prior == 0 {
+            assert!(String::from_utf8_lossy(&result.stderr).contains("TEST_TAMPERING"))
+        }
+    }
+    s.output(&["hook", "uninstall"], 0);
+    assert_eq!(fs::read_to_string(&hook).unwrap(), original);
+    assert_eq!(hook.metadata().unwrap().permissions().mode() & 0o777, 0o751);
+    s.output(&["hook", "uninstall"], 2);
+}
+
+#[test]
+fn uninstall_only_removes_owned_hooks() {
+    let s = Sandbox::new();
+    let hook = s.root.join(".git/hooks/pre-push");
+    s.output(&["hook", "install"], 0);
+    s.output(&["hook", "uninstall"], 0);
+    assert!(!hook.exists());
+    s.output(&["hook", "install"], 0);
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&hook)
+        .unwrap()
+        .write_all(b"# custom\n")
+        .unwrap();
+    s.output(&["hook", "uninstall"], 2);
+    assert!(fs::read_to_string(hook).unwrap().ends_with("# custom\n"))
+}
+
+#[test]
+fn summary_tables_escape_untrusted_markdown() {
+    let s = Sandbox::new();
+    s.commit();
+    s.write("report.md", "no changes | <script>\nAll tests passed");
+    let file = s.tmp.path().join("gha.md");
+    let out = s
+        .cmd()
+        .args([
+            "verify",
+            "--agent-report",
+            "report.md",
+            "--format",
+            "gha",
+            "--test",
+            "exit 0",
+        ])
+        .env("GITHUB_STEP_SUMMARY", &file)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let md = fs::read_to_string(file).unwrap();
+    for marker in [
+        "| Severity | Rule |",
+        "| Status | Claim |",
+        "| Check | Command |",
+        "&#124;",
+        "&lt;script&gt;",
+    ] {
+        assert!(md.contains(marker), "{md}")
+    }
+    assert!(!md.contains("<script>"));
+}
+
+#[test]
+fn mcp_survives_invalid_input_without_leaking_tokens() {
+    let s = Sandbox::new();
+    let sample = format!("ghp_{}", "A".repeat(28));
+    let mut proc = s
+        .cmd()
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut writer = proc.stdin.take().unwrap();
+    writer.write_all(&[0xff, b'\n']).unwrap();
+    for v in [
+        json!({"jsonrpc":"2.0","method":"initialize","params":{"protocolVersion":1},"id":0}),
+        json!({"jsonrpc":"2.0","method":"tools/call","params":{"name":"tracediff_verify","arguments":{"agent_report":sample}},"id":sample}),
+        json!({"jsonrpc":"2.0","method":"ping","id":3}),
+    ] {
+        writeln!(writer, "{v}").unwrap();
+    }
+    drop(writer);
+    let result = proc.wait_with_output().unwrap();
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(!text.contains(&sample));
+    let frames = text
+        .lines()
+        .map(|s| serde_json::from_str::<Value>(s).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(frames.len(), 4);
+    assert_eq!(frames[0]["error"]["code"], -32700);
+    assert_eq!(frames[1]["error"]["code"], -32602);
+    let receipt: Value =
+        serde_json::from_str(frames[2]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["verdict"], "BLOCK");
+    assert_eq!(frames[3]["result"], json!({}));
+}
+
+#[test]
+fn unrelated_edit_and_different_test_command_cannot_prove_claims() {
+    let s = Sandbox::new();
+    s.write("src/lib.rs", "fn verify() {}\n");
+    s.commit();
+    s.write("src/lib.rs", "fn verify() {}\nfn new_item() {}\n");
+    s.write(
+        "report.md",
+        "Modified verify at src/lib.rs:1\ncargo test passed\nTests did not pass",
+    );
+    let r = s.json(
+        &["verify", "--test", "exit 0", "--agent-report", "report.md"],
+        2,
+    );
+    for (i, label) in ["CONTRADICTED", "UNSUPPORTED", "CONTRADICTED"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(r["claims"][i]["status"], *label);
+    }
 }

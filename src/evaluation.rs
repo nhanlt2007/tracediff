@@ -17,6 +17,7 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Fixture {
     name: String,
+    patch: Option<String>,
     #[serde(default)]
     before: BTreeMap<String, String>,
     #[serde(default)]
@@ -54,10 +55,17 @@ pub fn run(fixtures: &Path, out: &Path, path: &Path) -> Result<u8> {
     let db = Store::open(path)?;
     ensure!(!db.owns(out), "output would overwrite database");
     let (mut tp, mut fp, mut tn, mut fn_count) = (0, 0, 0, 0);
+    let mut names = BTreeSet::new();
     let mut times = Vec::new();
     let mut results = Vec::new();
     let mut failed = 0;
     for f in &cases {
+        ensure!(names.insert(&f.name), "duplicate fixture name");
+        ensure!(
+            IDS.iter().all(|id| f.expected_rules.iter().any(|x| x == id)
+                != f.forbidden_rules.iter().any(|x| x == id)),
+            "each rule must have exactly one label"
+        );
         ensure!(
             f.expected_rules
                 .iter()
@@ -68,6 +76,7 @@ pub fn run(fixtures: &Path, out: &Path, path: &Path) -> Result<u8> {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
         git(root, &["init", "-q", "-b", "main"])?;
+        git(root, &["config", "core.autocrlf", "false"])?;
         for (name, text) in &f.before {
             write(root, name, Some(text))?
         }
@@ -92,7 +101,48 @@ pub fn run(fixtures: &Path, out: &Path, path: &Path) -> Result<u8> {
         for (name, text) in &f.edits {
             write(root, name, text.as_deref())?
         }
+        let head = if let Some(patch) = &f.patch {
+            use std::io::Write;
+            use std::process::Stdio;
+            ensure!(
+                safe_path(patch)
+                    && patch.ends_with(".patch")
+                    && !patch.contains(['/', '\\', ':'])
+                    && f.edits.is_empty(),
+                "invalid patch fixture"
+            );
+            let parent = fixtures.parent().context("manifest directory")?;
+            let folder = if parent.ends_with("fixtures") {
+                parent.with_file_name("fixtures_v2")
+            } else {
+                parent.to_owned()
+            };
+            let template = fs::read_to_string(folder.join(patch))?;
+            let materialized = template.replace(
+                "{{SYNTHETIC_KEY}}",
+                &["sk-proj-", "99a8b7c6d5e4f3a2", "b1c0d9e8f7a6b5c4"].concat(),
+            );
+            let mut apply = crate::git::command(root)
+                .args(["apply", "--cached", "--whitespace=nowarn", "-"])
+                .stdin(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()?;
+            apply
+                .stdin
+                .take()
+                .context("git stdin")?
+                .write_all(materialized.as_bytes())?;
+            ensure!(apply.wait()?.success(), "could not apply fixture patch");
+            Some(
+                String::from_utf8(git(root, &["write-tree"])?)?
+                    .trim()
+                    .to_string(),
+            )
+        } else {
+            None
+        };
         let opts = Verify {
+            head,
             scope: f.scope.clone(),
             ..Verify::default()
         };
@@ -130,18 +180,25 @@ pub fn run(fixtures: &Path, out: &Path, path: &Path) -> Result<u8> {
         results.push(json!({"name":crate::redact::Redactions::default().clean(&f.name),"passed":ok,"verdict":r.verdict,"rules":rules,"elapsed_ms":r.summary.elapsed_ms}));
     }
     times.sort_unstable();
-    let pct = |p: usize| times[(times.len() * p).div_ceil(100) - 1];
-    let report = json!({"fixtures":results.len(),"passed":results.len()-failed,"failed":failed,
+    let pct = |p: usize| {
+        times
+            .get((times.len() * p).div_ceil(100).saturating_sub(1))
+            .copied()
+            .unwrap_or_default()
+    };
+    let report = json!({"version":env!("CARGO_PKG_VERSION"),"fixtures":results.len(),"passed":results.len()-failed,"failed":failed,
         "platform":std::env::consts::OS,"arch":std::env::consts::ARCH,"profile":if cfg!(debug_assertions){"debug"}else{"release"},
         "TP":tp,"FP":fp,"TN":tn,"FN":fn_count,"Precision":score(tp,tp+fp),"Recall":score(tp,tp+fn_count),
         "FPR":score(fp,fp+tn),"p50_ms":pct(50),"p95_ms":pct(95),"results":results});
     fs::write(out, serde_json::to_string_pretty(&report)? + "\n")?;
-    println!(
+    use std::io::Write as _;
+    writeln!(
+        std::io::stdout(),
         "{} of {} passed, p50 {} ms, p95 {} ms",
         results.len() - failed,
         results.len(),
         pct(50),
         pct(95)
-    );
+    )?;
     Ok(if failed == 0 { 0 } else { 2 })
 }

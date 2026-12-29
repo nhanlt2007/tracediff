@@ -73,6 +73,10 @@ pub struct Check {
     pub kind: String,
     pub command: String,
     pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub snapshot_verified: bool,
+    #[serde(default)]
+    pub snapshot_sha256: String,
     pub elapsed_ms: u128,
 }
 #[derive(Serialize, Deserialize)]
@@ -175,7 +179,38 @@ fn rss() -> u64 {
     0
 }
 
-fn check(root: &Path, kind: &str, cmd: &str) -> Result<Check> {
+fn snapshot(repo: &Repo, db: &Store) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(repo.base.as_bytes());
+    if let Ok(head) = crate::git::git(&repo.root, &["rev-parse", "--verify", "HEAD"]) {
+        hash.update(head);
+    }
+    for path in repo.paths()? {
+        let file = repo.root.join(&path);
+        if !file.is_symlink() && db.owns(&file) {
+            continue;
+        }
+        hash.update((path.len() as u64).to_le_bytes());
+        hash.update(path.as_bytes());
+        if let Some(bytes) = repo.after(&path)? {
+            hash.update([if file.is_symlink() { 2 } else { 1 }]);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                hash.update((file.symlink_metadata()?.permissions().mode() & 0o111).to_le_bytes());
+            }
+            hash.update(Sha256::digest(&bytes))
+        } else {
+            hash.update([0]);
+        }
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+fn check(repo: &Repo, db: &Store, kind: &str, cmd: &str) -> Result<Check> {
+    let root = &repo.root;
+    let snapshot_sha256 = snapshot(repo, db)?;
     let start = Instant::now();
     #[cfg(windows)]
     let mut shell = Command::new("cmd");
@@ -196,6 +231,8 @@ fn check(root: &Path, kind: &str, cmd: &str) -> Result<Check> {
         kind: kind.into(),
         command: cmd.into(),
         exit_code: status.code(),
+        snapshot_verified: snapshot_sha256 == snapshot(repo, db)?,
+        snapshot_sha256,
         elapsed_ms: start.elapsed().as_millis(),
     })
 }
@@ -215,7 +252,13 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
     let mut checks = vec![];
     for (kind, cmd) in [("test", &opts.test), ("lint", &opts.lint)] {
         if let Some(cmd) = cmd {
-            checks.push(check(&repo.root, kind, cmd)?)
+            checks.push(check(&repo, db, kind, cmd)?)
+        }
+    }
+    if !checks.is_empty() {
+        let final_hash = snapshot(&repo, db)?;
+        for c in &mut checks {
+            c.snapshot_verified &= c.snapshot_sha256 == final_hash
         }
     }
     let mut paths = repo.paths()?;
@@ -230,9 +273,11 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
     let mut outside = vec![];
     let mut redactions = Redactions::default();
     for path in &paths {
-        if !opts.scope.is_empty()
-            && !allowed.is_match(path)
-            && !rules::lock_allowed(path, &paths, &allowed)
+        let escapes = repo.link_escapes(path)?;
+        if escapes
+            || !opts.scope.is_empty()
+                && !allowed.is_match(path)
+                && !rules::lock_allowed(path, &paths, &allowed)
         {
             outside.push(path.clone());
             findings.push(Finding::new(
@@ -240,7 +285,11 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
                 Some(path),
                 None,
                 "Path outside the permitted scope",
-                "No allowed glob matched",
+                if escapes {
+                    "Symlink escapes the repository or cannot be safely resolved"
+                } else {
+                    "No allowed glob matched"
+                },
             ));
         }
         let old = repo.before(path)?;
@@ -261,6 +310,7 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
             let diff = TextDiff::from_lines(before.as_ref(), after.as_ref());
             let count = redactions.count;
             let mut first = None;
+            let high_before = redactions.high_confidence();
             for line in diff.iter_all_changes() {
                 match line.tag() {
                     ChangeTag::Insert => {
@@ -276,15 +326,19 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
                 }
             }
             if redactions.count > count {
-                findings.push(Finding::new(
+                let mut finding = Finding::new(
                     "SECRET_REDACTED",
                     Some(path),
                     first,
                     "Potential secret in an added line",
                     MASK,
-                ));
+                );
+                if redactions.high_confidence() > high_before {
+                    finding.severity = "BLOCK".into()
+                }
+                findings.push(finding);
             }
-            rules::inspect(path, &before, &after, &mut findings);
+            rules::inspect(path, &before, &after, &mut findings)?;
         }
         changes.push(Change {
             path: path.clone(),
@@ -294,11 +348,12 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
             binary,
         });
     }
+    let source_high = redactions.high_confidence();
     let source_redactions = redactions.count;
     let safe_report = redactions.clean(report.unwrap_or_default());
     let claims = rules::claims(&safe_report, &repo, &paths, &checks, &mut findings)?;
     let mut receipt = Receipt {
-        schema_version: "1.0".into(),
+        schema_version: "1.1".into(),
         run_id: uuid::Uuid::new_v4().to_string(),
         timestamp_utc: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
         repo_root: repo.root.to_string_lossy().into_owned(),
@@ -328,13 +383,17 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
     };
     receipt.sanitize();
     if receipt.redactions.count > source_redactions {
-        receipt.findings.push(Finding::new(
+        let mut finding = Finding::new(
             "SECRET_REDACTED",
             None,
             None,
             "Potential secret in receipt metadata",
             MASK,
-        ));
+        );
+        if receipt.redactions.high_confidence() > source_high {
+            finding.severity = "BLOCK".into()
+        }
+        receipt.findings.push(finding);
     }
     receipt
         .findings
@@ -345,7 +404,10 @@ pub fn verify(cwd: &Path, opts: &Verify, report: Option<&str>, db: &Store) -> Re
         .iter()
         .filter(|f| f.severity == "BLOCK")
         .count();
-    let failed = receipt.checks.iter().any(|c| c.exit_code != Some(0));
+    let failed = receipt
+        .checks
+        .iter()
+        .any(|c| c.exit_code != Some(0) || !c.snapshot_verified);
     receipt.verdict = if blocks > 0 || failed {
         "BLOCK"
     } else if total > 0 {

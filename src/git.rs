@@ -1,13 +1,12 @@
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use std::{
     collections::BTreeSet,
     fs,
-    io::Write,
     path::{Component, Path, PathBuf},
     process::{Command, Stdio},
 };
 
-fn command(root: &Path) -> Command {
+pub(crate) fn command(root: &Path) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(root)
         .env("GIT_OPTIONAL_LOCKS", "0")
@@ -28,7 +27,7 @@ pub fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
     );
     Ok(out.stdout)
 }
-fn value(root: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn value(root: &Path, args: &[&str]) -> Result<String> {
     let mut v = String::from_utf8(git(root, args)?)?;
     if v.ends_with('\n') {
         v.pop();
@@ -111,6 +110,79 @@ impl Repo {
             .map(str::to_owned)
             .collect())
     }
+    fn link_target(&self, path: &str) -> Result<Option<String>> {
+        if let Some(tree) = &self.head {
+            let info = git(
+                &self.root,
+                &["--literal-pathspecs", "ls-tree", "-z", tree, "--", path],
+            )?;
+            if info.starts_with(b"120000 ") {
+                return self
+                    .blob(tree, path)?
+                    .map(String::from_utf8)
+                    .transpose()
+                    .map_err(Into::into);
+            }
+        } else {
+            let p = self.root.join(path);
+            match fs::symlink_metadata(&p) {
+                Ok(m) if m.is_symlink() => {
+                    return Ok(Some(
+                        fs::read_link(p)?
+                            .into_os_string()
+                            .into_string()
+                            .map_err(|_| anyhow::anyhow!("non-UTF8 link target"))?,
+                    ));
+                }
+                Err(e)
+                    if !matches!(
+                        e.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                    ) =>
+                {
+                    return Err(e.into());
+                }
+                _ => {}
+            }
+        }
+        Ok(None)
+    }
+
+    // Resolve one component at a time, including dangling targets. Never open a target.
+    pub fn link_escapes(&self, path: &str) -> Result<bool> {
+        let mut pending: std::collections::VecDeque<String> =
+            path.split('/').map(String::from).collect();
+        let mut resolved = Vec::new();
+        let mut hops = 0;
+        while let Some(part) = pending.pop_front() {
+            match part.as_str() {
+                "" | "." => continue,
+                ".." => {
+                    if resolved.pop().is_none() {
+                        return Ok(true);
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            if part.eq_ignore_ascii_case(".git") {
+                return Ok(true);
+            }
+            resolved.push(part);
+            if let Some(target) = self.link_target(&resolved.join("/"))? {
+                hops += 1;
+                let target = target.replace('\\', "/");
+                if hops > 40 || target.starts_with('/') || target.as_bytes().get(1) == Some(&b':') {
+                    return Ok(true);
+                }
+                resolved.pop();
+                for item in target.rsplit('/') {
+                    pending.push_front(item.to_owned())
+                }
+            }
+        }
+        Ok(false)
+    }
     pub fn before(&self, path: &str) -> Result<Option<Vec<u8>>> {
         self.blob(&self.base, path)
     }
@@ -184,50 +256,4 @@ pub fn safe_path(s: &str) -> bool {
         && Path::new(s)
             .components()
             .all(|p| matches!(p,Component::Normal(n) if !n.eq_ignore_ascii_case(".git")))
-}
-
-const HOOK: &str = r#"#!/bin/sh
-# TraceDiff pre-push v1
-set -eu
-while read -r local_ref local_oid remote_ref remote_oid; do
-    case "$local_oid" in *[!0]*) ;; *) continue ;; esac
-    case "$remote_oid" in
-        *[!0]*) base=$remote_oid ;;
-        *) base=$(git hash-object -t tree --stdin </dev/null) ;;
-    esac
-    tracediff verify --base "$base" --head "$local_oid" --format markdown </dev/null >&2 || exit $?
-done
-"#;
-
-pub fn install(cwd: &Path, force: bool) -> Result<()> {
-    let hooks = cwd.join(value(cwd, &["rev-parse", "--git-path", "hooks"])?);
-    fs::create_dir_all(&hooks)?;
-    let path = hooks.join("pre-push");
-    let mut temp = tempfile::NamedTempFile::new_in(&hooks)?;
-    temp.write_all(HOOK.as_bytes())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        temp.as_file()
-            .set_permissions(fs::Permissions::from_mode(0o755))?;
-    }
-    if path.symlink_metadata().is_ok() {
-        if fs::read(&path).is_ok_and(|b| b == HOOK.as_bytes()) {
-            return Ok(());
-        }
-        if !force {
-            bail!("pre-push already exists. Use --force to back it up first")
-        }
-        ensure!(
-            path.symlink_metadata()?.is_file(),
-            "refusing to replace a non-regular hook"
-        );
-        fs::hard_link(&path, hooks.join("pre-push.tracediff.bak"))
-            .context("cannot safely back up existing hook")?;
-        temp.persist(&path)?;
-    } else {
-        temp.persist_noclobber(&path)?;
-    }
-    eprintln!("Installed TraceDiff pre-push check");
-    Ok(())
 }

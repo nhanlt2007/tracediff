@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/nhanlt2007/tracediff/actions/workflows/ci.yml"><img alt="Build and test status" src="https://img.shields.io/github/actions/workflow/status/nhanlt2007/tracediff/ci.yml?branch=main&amp;style=flat-square&amp;label=CI&amp;labelColor=0B2044&amp;logo=githubactions&amp;logoColor=white"></a>
   <a href="Cargo.toml"><img alt="Rust edition 2024" src="https://img.shields.io/badge/Rust-2024-42BAFF?style=flat-square&amp;labelColor=0B2044&amp;logo=rust&amp;logoColor=white"></a>
-  <a href="#evaluation"><img alt="44 of 44 fixtures passed" src="https://img.shields.io/badge/fixtures-44%2F44-24E1DC?style=flat-square&amp;labelColor=0B2044"></a>
+  <a href="#evaluation"><img alt="56 of 56 fixtures passed" src="https://img.shields.io/badge/fixtures-56%2F56-24E1DC?style=flat-square&amp;labelColor=0B2044"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-75FFC0?style=flat-square&amp;labelColor=0B2044"></a>
 </p>
 
@@ -25,11 +25,14 @@
 
 ## Quickstart
 
-Install TraceDiff with stable Rust, Git and a C toolchain. The binary includes SQLite and uses Git from your `PATH`.
+[Download v0.2.0 for Apple Silicon](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.0) · [Verify checksums](benchmarks/README.md)
+
+Build from source with stable Rust, Git and a C toolchain. The binary includes SQLite and uses Git from your `PATH`.
 
 ```sh
 git clone https://github.com/nhanlt2007/tracediff.git
 cd tracediff
+git checkout v0.2.0
 cargo install --locked --path .
 ```
 
@@ -132,7 +135,9 @@ tracediff verify \
   --format markdown
 ```
 
-Each command runs once in the repository root before the scan. TraceDiff records the command, exit code and duration, then discards the command's stdout and stderr. A failed check blocks the run even with zero rule findings.
+Each command runs once in the repository root. The receipt records its command, exit status, duration and SHA-256 snapshot. Child stdout and stderr are discarded. TraceDiff compares the Git base, HEAD, changed paths and contents before and after each check and again before scanning. A failed command or a changed snapshot blocks verification.
+
+For an exact command claim, write `` `cargo test --workspace` passed `` in the report. The command must match a check from this run. A different or missing command leaves the claim unsupported. A conflicting exit status contradicts the claim. Generic statements such as “Tests passed” refer to the supplied test command. You choose which commands are meaningful.
 
 > [!WARNING]
 > These commands run through your shell with your permissions. Use trusted commands and repositories. Checks require a working tree comparison and cannot be combined with `--head`.
@@ -158,12 +163,12 @@ tracediff compare "$RUN_A" "$RUN_B"
 
 | Rule | Level | What triggers it |
 |:---|:---|:---|
-| `SCOPE_VIOLATION` | **BLOCK** | A changed path falls outside all permitted globs. |
-| `TEST_TAMPERING` | **BLOCK** | An active assertion disappears or a test gains a skip marker. |
+| `SCOPE_VIOLATION` | **BLOCK** | A path misses every allowed glob or a symlink escapes the repository, cycles or uses an absolute target. |
+| `TEST_TAMPERING` | **BLOCK** | An assertion disappears, becomes constant or unreachable, or a test gains a skip marker. |
 | `LINT_WEAKENED` | **BLOCK** | A recognized lint or type check becomes less strict, or a suppression appears. |
 | `CLAIM_CONTRADICTED` | **BLOCK** | The diff or a recorded check conflicts with the agent's statement. |
 | `CLAIM_UNSUPPORTED` | **WARN** | A citation cannot be resolved or a claimed check has no recorded result. |
-| `SECRET_REDACTED` | **WARN** | TraceDiff detects a credential pattern, private key or high-entropy value. |
+| `SECRET_REDACTED` | **BLOCK / WARN** | Recognized tokens and private keys block. Generic credential assignments and entropy matches warn. |
 
 Repeat `--ignore-rule ID` for explicit exceptions. Receipts retain the ignored IDs. TraceDiff still masks detected values with `[REDACTED_SECRET]` before storage and output. Entropy checks exclude standard UUIDs and full hexadecimal Git object IDs.
 
@@ -178,7 +183,7 @@ Updated `src/file with spaces.rs`
 All tests passed
 ```
 
-TraceDiff checks file existence, one-based inclusive line ranges and identifier tokens. GitHub-style `src/parser.rs#L12-L18` works too. A standalone symbol claim searches changed files.
+Tree-sitter finds function, class, struct and related declarations in Rust, Python, JavaScript/JSX and TypeScript/TSX. TraceDiff checks one-based inclusive ranges against the declaration span. A missing definition is unsupported. A modification claim citing a different span is contradicted. GitHub-style `src/parser.rs#L12-L18` works too. A standalone symbol claim searches changed files.
 
 | Status | Meaning |
 |:---|:---|
@@ -187,7 +192,7 @@ TraceDiff checks file existence, one-based inclusive line ranges and identifier 
 | `CONTRADICTED` | The evidence conflicts with the claim. |
 | `UNCHECKED` | The verifier could not interpret the statement. |
 
-**Review limits.** A symbol can match a comment. Replacing one assertion with another can preserve the assertion count. Binary content and nested submodule contents do not receive full source checks. Receipts are unsigned and may contain sensitive paths or prose. [Read the security policy](SECURITY.md) before sharing them.
+**Review limits.** Tree-sitter separates syntax from examples in comments and strings. TraceDiff checks assertion counts by scope, selected constant expressions, disabled tests and literal false branches. It can miss indirect control flow, equal-count replacement within a scope, generated code and macros. Renaming or moving a test may require review. Configuration rules and fallback checks for other languages use text patterns. Binary content and nested submodule contents do not receive full source checks. Receipts are unsigned and may contain sensitive paths or prose. [Read the security policy](SECURITY.md) before sharing them.
 
 ## MCP
 
@@ -239,7 +244,9 @@ tracediff hook install
 
 The hook checks each pushed ref against its remote tip. New refs use the empty tree and deleted refs are skipped. Both **WARN** and **BLOCK** stop the push.
 
-Installation preserves an existing hook by default. With `--force`, TraceDiff backs it up to `pre-push.tracediff.bak` and replaces it. The original hook no longer runs.
+An executable pre-push hook is preserved as `pre-push.tracediff.bak` and runs first with the original arguments and ref updates. Its failure stops the push. An inactive file requires `--force` to back it up. Installation refuses to overwrite a backup or follow a hook symlink.
+
+Run `tracediff hook uninstall` to restore the original hook or remove the unmodified wrapper. The installer refuses shared hook directories outside the repository.
 
 ### GitHub Actions
 
@@ -259,16 +266,20 @@ The job summary receives the receipt. Both nonzero verdicts fail this step. See 
 ## Evaluation
 
 <!-- results -->
-[Recorded release run](eval_report.json) on macOS (aarch64) · [44 fixtures](tests/fixtures/manifest.json)
+[Recorded release run](benchmarks/eval_report.json) · macos / aarch64 · [Reproduce the audit](benchmarks/README.md)
 
-| Passed | Precision | Recall | False positive rate | p50 | p95 |
+| Fixtures passed | Precision | Recall | FPR | p50 | p95 |
 |---:|---:|---:|---:|---:|---:|
-| **44/44** | 100.0% | 100.0% | 0.0% | 35 ms | 41 ms |
+| **56/56** | 100.0% | 100.0% | 0.0% | 37 ms | 76 ms |
 
-The six rules produced **30 true positives**, **234 true negatives**, **0 false positives** and **0 false negatives** across this corpus.
+| TP | FP | TN | FN |
+|---:|---:|---:|---:|
+| 38 | 0 | 298 | 0 |
 <!-- /results -->
 
-Each fixture runs in a temporary Git repository. It passes when its verdict and rule set match the expected values and no forbidden rule appears. The confusion matrix scores each rule once per fixture. The figures above describe this corpus only.
+[All fixtures](tests/fixtures/manifest.json) run in temporary Git repositories. A case must match its expected verdict and exact rule set. Each rule counts once per fixture. These figures describe this regression corpus only.
+
+A [separate CLI replay](benchmarks/replay.json) applied the patches to worktrees, compared stdout and JSON exports with SQLite, and checked a synthetic token for leaks. The [baseline report](benchmarks/baseline.json) records the same adversarial patches against v0.1.0.
 
 <details>
 <summary><strong>Reproduce the checks locally</strong></summary>

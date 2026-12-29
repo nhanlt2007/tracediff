@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Git patch context lines and path delimiters carry significant whitespace.
+tests/fixtures_v2/*.patch whitespace=-blank-at-eol

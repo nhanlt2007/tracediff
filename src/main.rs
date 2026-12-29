@@ -1,3 +1,4 @@
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::{
@@ -8,17 +9,15 @@ use std::{
 };
 
 macro_rules! pattern {
-    ($str:literal) => {{
-        static COMPILED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            regex::Regex::new($str).unwrap_or_else(|e| panic!("invalid internal regex: {e}"))
-        });
-        &*COMPILED
-    }};
+    ($s:literal) => {
+        lazy_regex::regex!($s)
+    };
 }
 
 mod engine;
 mod evaluation;
 mod git;
+mod hook;
 mod mcp;
 mod redact;
 mod rules;
@@ -66,7 +65,9 @@ enum Action {
 
 #[derive(Subcommand)]
 enum Hook {
-    /// Install a pre-push check. With --force, preserve the previous hook as a backup.
+    /// Restore the previous hook or remove an unmodified TraceDiff hook.
+    Uninstall,
+    /// Chain an existing executable pre-push hook. --force also backs up inactive files.
     Install {
         #[arg(long)]
         force: bool,
@@ -112,11 +113,11 @@ struct Verify {
 
 fn run(cli: Cli) -> Result<u8> {
     let cwd = std::env::current_dir()?;
-    if let Action::Hook {
-        action: Hook::Install { force },
-    } = cli.action
-    {
-        git::install(&cwd, force)?;
+    if let Action::Hook { action } = cli.action {
+        match action {
+            Hook::Install { force } => hook::install(&cwd, force)?,
+            Hook::Uninstall => hook::uninstall(&cwd)?,
+        }
         return Ok(0);
     }
     let path = cli.db.map(Ok).unwrap_or_else(|| {

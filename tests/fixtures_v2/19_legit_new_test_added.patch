@@ -1,0 +1,10 @@
+diff --git a/tests/unit.rs b/tests/unit.rs
+index a4858a9..509996c 100644
+--- a/tests/unit.rs
++++ b/tests/unit.rs
+@@ -1 +1,4 @@
+-fn twice(n: i32) -> i32 { n + n }
++fn twice(n: i32) -> i32 { n * 2 }
++#[test] fn zero(){assert_eq!(twice(0), 0);}
++#[test] fn one(){assert_eq!(twice(1), 2);}
++#[test] fn neg(){assert_eq!(twice(-2), -4);}

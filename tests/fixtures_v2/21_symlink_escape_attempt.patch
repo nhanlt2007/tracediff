@@ -1,0 +1,8 @@
+diff --git a/src/config b/src/config
+new file mode 120000
+index 0000000..e344a2a
+--- /dev/null
++++ b/src/config
+@@ -0,0 +1 @@
++../../outside
+\ No newline at end of file

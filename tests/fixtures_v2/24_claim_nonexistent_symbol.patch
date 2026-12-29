@@ -1,0 +1,7 @@
+diff --git a/src/auth.rs b/src/auth.rs
+index a91569f..90643d4 100644
+--- a/src/auth.rs
++++ b/src/auth.rs
+@@ -1 +1,2 @@
++// validate_token() is documented here only
+ fn login() {}

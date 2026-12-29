@@ -27,6 +27,12 @@ fn entropy(s: &str) -> f64 {
         .sum()
 }
 impl Redactions {
+    pub fn high_confidence(&self) -> usize {
+        ["private_key", "token"]
+            .iter()
+            .filter_map(|k| self.categories.get(*k))
+            .sum()
+    }
     fn mark(&mut self, category: &str) -> String {
         self.count += 1;
         *self.categories.entry(category.into()).or_default() += 1;
@@ -35,21 +41,21 @@ impl Redactions {
     pub fn clean(&mut self, text: &str) -> String {
         let pem = pattern!(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)")
             .replace_all(text,|_:&Captures<'_>|self.mark("private_key"));
+        let known = pattern!(r"(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|xox[baprs]-|AKIA|ASIA|AIza|glpat-)[A-Za-z0-9_-]{8,}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+")
+            .replace_all(&pem,|_:&Captures<'_>|self.mark("token"));
         let assign = pattern!(
             r#"(?ix)
             (\b(?:[\w.-]*(?:token|password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key)|authorization|key)["']?\s*[:=]\s*(?:bearer\s+)?|\bbearer\s+)
             ("[^"\n]+"|'[^'\n]+'|[^\s"'`;,}\]]{4,})"#
-        ).replace_all(&pem, |c: &Captures<'_>| {
+        ).replace_all(&known, |c: &Captures<'_>| {
             let secret=c[2].trim_matches(['"', '\'']);
             if identifier(secret) || secret.starts_with("[REDACTED_SECRET") || matches!(secret,"true"|"false"|"null"|"None"|"String"|"&str"|"&str)") {
                 return c[0].to_owned()
             }
             format!("{}{}", &c[1], self.mark("credential"))
         });
-        let known = pattern!(r"(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|xox[baprs]-|AKIA|ASIA|AIza|glpat-)[A-Za-z0-9_-]{8,}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+")
-            .replace_all(&assign,|_:&Captures<'_>|self.mark("token"));
         pattern!(r"[A-Za-z0-9_+/-]{24,}={0,2}")
-            .replace_all(&known, |c: &Captures<'_>| {
+            .replace_all(&assign, |c: &Captures<'_>| {
                 let s = &c[0];
                 if identifier(s) {
                     return s.to_owned();

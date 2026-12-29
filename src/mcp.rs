@@ -19,7 +19,10 @@ fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
 fn respond(req: Value, cwd: &Path, db: &Store) -> Option<Value> {
-    let id = &req["id"];
+    let clean_id = req["id"]
+        .as_str()
+        .map(|s| Value::String(crate::redact::Redactions::default().clean(s)));
+    let id = clean_id.as_ref().unwrap_or(&req["id"]);
     let method = req["method"].as_str();
     if req["jsonrpc"] != "2.0"
         || method.is_none()
@@ -29,8 +32,17 @@ fn respond(req: Value, cwd: &Path, db: &Store) -> Option<Value> {
     }
     req.get("id")?;
     let params = &req["params"];
+    if req.get("params").is_some() && !params.is_object() {
+        return Some(error(id, -32602, "Expected named parameters"));
+    }
     let result = match method? {
         "initialize" => {
+            if params
+                .get("protocolVersion")
+                .is_some_and(|v| !v.is_string())
+            {
+                return Some(error(id, -32602, "Invalid protocol version"));
+            }
             let version = params["protocolVersion"]
                 .as_str()
                 .filter(|v| {
@@ -87,12 +99,12 @@ fn respond(req: Value, cwd: &Path, db: &Store) -> Option<Value> {
 }
 pub fn serve(cwd: &Path, db: &Store) -> Result<u8> {
     let mut stdout = io::stdout().lock();
-    for line in io::stdin().lock().lines() {
+    for line in io::stdin().lock().split(b'\n') {
         let line = line?;
-        if line.trim().is_empty() {
+        if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let response = match serde_json::from_str(&line) {
+        let response = match serde_json::from_slice(&line) {
             Ok(req) => respond(req, cwd, db),
             Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
         };
