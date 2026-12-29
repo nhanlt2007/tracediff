@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="276" viewBox="0 0 1200 276" role="img" aria-labelledby="title desc">
+  <title id="title">TraceDiff</title>
+  <desc id="desc">The TraceDiff monogram and wordmark between two Git histories. An edit branches off on the left and returns with a check on the right.</desc>
+  <defs>
+    <linearGradient id="navy" x2="1" y2=".2">
+      <stop stop-color="#0B2044"/>
+      <stop offset=".48" stop-color="#061227"/>
+      <stop offset="1" stop-color="#062333"/>
+    </linearGradient>
+    <linearGradient id="aqua" x1="304" y1="2" x2="454" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42BAFF"/>
+      <stop offset=".51" stop-color="#24E1DC"/>
+      <stop offset="1" stop-color="#75FFC0"/>
+    </linearGradient>
+    <linearGradient id="trace" x1="0" x2="1">
+      <stop stop-color="#408CFB" stop-opacity=".09"/>
+      <stop offset=".42" stop-color="#448DFF"/>
+      <stop offset="1" stop-color="#48CBFF"/>
+    </linearGradient>
+    <linearGradient id="merge" x1="0" x2="1">
+      <stop stop-color="#58F7B7"/>
+      <stop offset=".54" stop-color="#1BE7CF"/>
+      <stop offset="1" stop-color="#1BE7CF" stop-opacity=".06"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="6" r="1.25" fill="#8DBEF7" opacity=".16"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="276" rx="26"/></clipPath>
+    <linearGradient id="rim" x2=".8" y2="1">
+      <stop stop-color="#60B4FF"/>
+      <stop offset=".45" stop-color="#265AC8"/>
+      <stop offset="1" stop-color="#13C3C0"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".45" y2="1">
+      <stop stop-color="#10274A"/>
+      <stop offset=".54" stop-color="#06152F"/>
+      <stop offset="1" stop-color="#050E20"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="285" y1="119" x2="355" y2="384" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#116EFF"/>
+      <stop offset=".32" stop-color="#00B8F6"/>
+      <stop offset=".66" stop-color="#12E6D1"/>
+      <stop offset="1" stop-color="#65FFB0"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".4" y2="1">
+      <stop stop-color="#FFF"/>
+      <stop offset=".64" stop-color="#F0F8FF"/>
+      <stop offset="1" stop-color="#C6E5FF"/>
+    </linearGradient>
+    <linearGradient id="tick" x1="239" y1="299" x2="363" y2="214" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69FFAB"/>
+      <stop offset="1" stop-color="#0BE6DA"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="276" fill="url(#navy)"/>
+    <rect width="1200" height="276" fill="url(#dots)"/>
+    <g fill="none" stroke-linecap="round" stroke-width="3">
+      <path stroke="url(#trace)" d="M0 138h228M60 138c55 0 41-72 96-72h24M-15 210h81c56 0 45-72 98-72"/>
+      <path stroke="url(#merge)" d="M972 138h232m-184 72h30c53 0 42-72 98-72m-140-72h45c55 0 43 72 96 72"/>
+      <g fill="#0A2141" stroke="#579FFF">
+        <circle cx="60" cy="138" r="8"/>
+        <circle cx="164" cy="138" r="8"/>
+        <circle cx="180" cy="66" r="15"/>
+      </g>
+      <path stroke="#83CFFF" d="M174 66h12"/>
+      <circle cx="228" cy="138" r="5" fill="#47C3FB"/>
+      <g fill="#052339" stroke="#42ECCA">
+        <circle cx="1148" cy="138" r="8"/>
+        <circle cx="1020" cy="210" r="15"/>
+        <circle cx="1020" cy="138" r="18"/>
+      </g>
+      <path stroke="#7CFFD2" d="M1014 210h12m-6-6v12M1012 138l6 6 11-12"/>
+      <circle cx="972" cy="138" r="5" fill="#5FF4BD"/>
+      <circle cx="1008" cy="66" r="5" fill="#37D5B3"/>
+    </g>
+  </g>
+  <g transform="translate(264 62) scale(.296875)">
+    <rect x="2" y="2" width="508" height="508" rx="119" fill="url(#ink)" stroke="url(#rim)" stroke-width="4"/>
+    <path fill="url(#ribbon)" d="M284 122h68c71 0 112 61 91 133l-8 27c-20 67-75 108-138 108H81l81-64h136c36 0 64-23 75-59l7-23c11-36-6-58-39-58h-99Z"/>
+    <path fill="#004AB6" opacity=".72" d="M284 122l-13 64h-29Z"/>
+    <path fill="#009E90" opacity=".76" d="M81 390l81-64-26 64Z"/>
+    <path fill="url(#ice)" d="M98 122h186l-42 64h-37l-43 140-81 64 62-204H63Z"/>
+    <path fill="url(#tick)" d="M203 245h42l22 23 57-60h41L265 310Z"/>
+  </g>
+  <g transform="translate(449 97)" fill="#F5FAFF" fill-rule="evenodd">
+    <path d="M0 3h68v16H43v63H25V19H0Z"/>
+    <path d="M61 23h16v10c4-8 11-12 22-11v17c-13-2-21 4-21 17v26H61Z"/>
+    <path d="M102 65c0-13 10-19 27-20l13-1v-2c0-5-4-8-11-8s-11 2-13 7l-15-3c3-11 13-17 29-17 18 0 27 8 27 23v38h-16v-7c-4 6-11 9-20 9-13 0-21-8-21-19Zm17-1c0 5 4 7 10 7 8 0 13-5 13-11v-5l-11 1c-8 1-12 3-12 8Z"/>
+    <path d="M226 42l-16 4c-2-6-6-10-13-10-9 0-14 7-14 17s5 16 14 16c7 0 11-3 13-10l16 4c-3 13-14 21-29 21-19 0-31-13-31-31 0-19 12-32 31-32 15 0 26 8 29 21Z"/>
+    <path d="M290 57h-43c1 9 7 14 15 14 6 0 11-3 13-7l14 4c-4 10-14 16-28 16-19 0-31-12-31-31s12-32 31-32c18 0 29 13 29 31Zm-43-11h26c-1-7-5-12-13-12-7 0-12 5-13 12Z"/>
+    <path fill="url(#aqua)" d="M299 3h31c26 0 42 15 42 39 0 25-16 40-42 40h-31Zm18 16v47h12c16 0 24-8 24-24 0-15-8-23-24-23Zm63 4h17v59h-17ZM379 7a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0Zm34 30h-10V23h10v-2c0-15 9-23 24-23h9v14h-7c-6 0-9 3-9 9v2h24v-2c0-15 9-23 24-23h9v14h-7c-6 0-9 3-9 9v2h15v14h-15v45h-17V37h-24v45h-17Z"/>
+  </g>
+</svg>
