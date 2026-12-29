@@ -1,0 +1,88 @@
+name: Native installation
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build packages or test the public release
+        type: choice
+        required: true
+        options:
+          - build
+          - download
+permissions:
+  contents: read
+jobs:
+  install:
+    name: ${{ inputs.mode }} · ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+          - runner: macos-26-intel
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compile native executable
+        if: inputs.mode == 'build'
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc -vV
+          cargo build --locked --release
+      - name: Install archive and exercise the installed executable
+        run: python3 scripts/distribution.py ${{ inputs.mode }} --target ${{ matrix.target }}
+      - name: Upload tested archive
+        if: inputs.mode == 'build'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ matrix.target }}
+          path: target/dist/tracediff-*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install public tarball with the documented commands
+        if: inputs.mode == 'download' && runner.os != 'Windows'
+        shell: bash
+        working-directory: target/dist
+        run: |
+          set -euo pipefail
+          archive=$(echo tracediff-*.tar.gz)
+          grep -F "  $archive" SHA256SUMS | shasum -a 256 -c -
+          tar -xzf "$archive" tracediff
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 tracediff "$HOME/.local/bin/tracediff"
+          export PATH="$HOME/.local/bin:$PATH"
+          tracediff --version
+          python3 ../../scripts/distribution.py test --binary "$(command -v tracediff)"
+      - name: Install public ZIP with the documented PowerShell commands
+        if: inputs.mode == 'download' && runner.os == 'Windows'
+        shell: pwsh
+        working-directory: target/dist
+        run: |
+          $archive = (Get-ChildItem tracediff-*.zip).Name
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content SHA256SUMS) -notcontains "$actual  $archive") { throw "Checksum mismatch" }
+          $dest = Join-Path $env:LOCALAPPDATA "TraceDiff"
+          Expand-Archive -LiteralPath $archive -DestinationPath $dest
+          $env:Path = "$dest;$env:Path"
+          tracediff --version
+          python3 ../../scripts/distribution.py test --binary "$dest/tracediff.exe"
+      - name: Install from Homebrew and repeat the checks
+        if: inputs.mode == 'download' && runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+        run: |
+          brew install nhanlt2007/tap/tracediff
+          brew test nhanlt2007/tap/tracediff
+          python3 scripts/distribution.py test --binary "$(brew --prefix nhanlt2007/tap/tracediff)/bin/tracediff"

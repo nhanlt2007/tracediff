@@ -25,16 +25,69 @@
 
 ## Quickstart
 
-[Download v0.2.0 for Apple Silicon](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.0) · [Verify checksums](benchmarks/README.md)
-
-Build from source with stable Rust, Git and a C toolchain. The binary includes SQLite and uses Git from your `PATH`.
+**macOS with Homebrew** · Install from the [TraceDiff tap](https://github.com/nhanlt2007/homebrew-tap).
 
 ```sh
-git clone https://github.com/nhanlt2007/tracediff.git
-cd tracediff
-git checkout v0.2.0
-cargo install --locked --path .
+brew install nhanlt2007/tap/tracediff
 ```
+
+**Windows, Linux and macOS with Rust** · Build the pinned release with stable Cargo, Git and a C toolchain.
+
+```sh
+cargo install --locked --git https://github.com/nhanlt2007/tracediff.git --tag v0.2.1 tracediff
+```
+
+**Prebuilt CLI** · [Release notes](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.1) · [SHA256SUMS](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/SHA256SUMS)
+
+| Platform | Download |
+|:---|:---|
+| Windows x64 | [ZIP](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/tracediff-v0.2.1-x86_64-pc-windows-msvc.zip) |
+| Linux x64 (glibc, built on Ubuntu 22.04) | [tar.gz](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/tracediff-v0.2.1-x86_64-unknown-linux-gnu.tar.gz) |
+| macOS Apple Silicon | [tar.gz](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/tracediff-v0.2.1-aarch64-apple-darwin.tar.gz) |
+| macOS Intel | [tar.gz](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/tracediff-v0.2.1-x86_64-apple-darwin.tar.gz) |
+
+Check the archive against SHA256SUMS before extracting it. Put `tracediff` or
+`tracediff.exe` in a directory on your `PATH`. Git is required at runtime.
+Run `tracediff --version` to confirm the installed version.
+
+> [!IMPORTANT]
+> The macOS archives lack Apple Developer ID signing and notarization. Gatekeeper
+> may reject browser downloads. Use the Cargo source build if macOS blocks the
+> binary. Windows packages are unsigned.
+
+<details>
+<summary>Verify a download and install from the terminal</summary>
+
+In a new directory containing one archive and SHA256SUMS, use the commands
+for your platform. On macOS and Linux, set `archive` to your downloaded file.
+
+```sh
+archive=tracediff-v0.2.1-x86_64-unknown-linux-gnu.tar.gz
+grep -F "  $archive" SHA256SUMS | shasum -a 256 -c - &&
+  tar -xzf "$archive" tracediff &&
+  mkdir -p "$HOME/.local/bin" &&
+  install -m 755 tracediff "$HOME/.local/bin/tracediff"
+export PATH="$HOME/.local/bin:$PATH"
+tracediff --version
+```
+
+In Windows PowerShell, use a new install directory.
+
+```powershell
+$archive = "tracediff-v0.2.1-x86_64-pc-windows-msvc.zip"
+$actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+if ((Get-Content SHA256SUMS) -notcontains "$actual  $archive") { throw "Checksum mismatch" }
+$dest = Join-Path $env:LOCALAPPDATA "TraceDiff"
+Expand-Archive -LiteralPath $archive -DestinationPath $dest
+$env:Path = "$dest;$env:Path"
+tracediff --version
+```
+
+The PATH adjustments apply to this terminal session. Add the install directory
+to your user PATH for future sessions. To build from a local checkout instead,
+run `cargo install --locked --path .` at the tagged source root.
+
+</details>
 
 From the Git worktree you want to review, run a check and open your recent history.
 
@@ -266,7 +319,7 @@ The job summary receives the receipt. Both nonzero verdicts fail this step. See 
 ## Evaluation
 
 <!-- results -->
-[Recorded release run](benchmarks/eval_report.json) · macos / aarch64 · [Reproduce the audit](benchmarks/README.md)
+[Recorded v0.2.0 engine run](benchmarks/eval_report.json) · macos / aarch64 · [Reproduce the audit](benchmarks/README.md)
 
 | Fixtures passed | Precision | Recall | FPR | p50 | p95 |
 |---:|---:|---:|---:|---:|---:|

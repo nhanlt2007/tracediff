@@ -73,7 +73,7 @@ def audit(binary, replay, out):
                                     FPR=fp/(fp+tn), p50_ms=elapsed[math.ceil(n*.50)-1],
                                     p95_ms=elapsed[math.ceil(n*.95)-1], fixtures=n, passed=n, failed=0)
             require(all(data[k] == v for k, v in expected_metrics.items()), "eval metrics differ")
-            require(data["version"] == "0.2.0" and data["profile"] == "release", "wrong release")
+            require("tracediff " + data["version"] == replay["version"] and data["profile"] == "release", "wrong release")
         finally:
             conn.close()
         scan(dest)
