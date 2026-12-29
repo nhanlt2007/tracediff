@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" width="112" height="112" alt="TraceDiff logo">
+  <img src="assets/logo.svg?v=2" width="128" height="128" alt="TraceDiff TD monogram with a verification check">
 </p>
 <h1 align="center">TraceDiff: Local-First Verification Receipt Engine for AI Coding Agents &amp; Diffs</h1>
 
