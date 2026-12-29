@@ -1,0 +1,827 @@
+[
+  {
+    "name": "clean tree",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "report": "No changes"
+  },
+  {
+    "name": "allowed space",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "src/two words.rs": "fn greet() {}"
+    },
+    "scope": [
+      "src/**"
+    ],
+    "report": "Updated `src/two words.rs`"
+  },
+  {
+    "name": "untracked outside scope",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "infra/dev.yml": "x: 1"
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "deletion outside scope",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "private file.txt": "hello"
+    },
+    "edits": {
+      "private file.txt": null
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "rename crosses boundary",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/old.txt": "same"
+    },
+    "edits": {
+      "src/old.txt": null,
+      "dest/new.txt": "same"
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "lock with manifest",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "scope": [
+      "Cargo.toml"
+    ],
+    "edits": {
+      "Cargo.toml": "[dependencies]",
+      "Cargo.lock": "version = 4"
+    }
+  },
+  {
+    "name": "unrelated lock",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "other/Cargo.lock": "version = 4"
+    },
+    "scope": [
+      "src/**"
+    ]
+  },
+  {
+    "name": "deleted assertion",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tests/check.rs": "assert_eq!(ok, true);\n"
+    },
+    "edits": {
+      "tests/check.rs": ""
+    }
+  },
+  {
+    "name": "commented assertion",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "test_math.py": "assert x == 2"
+    },
+    "edits": {
+      "test_math.py": "# assert x == 2"
+    }
+  },
+  {
+    "name": "ignore attribute",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/lib.rs": "#[test]\nfn ok() {}"
+    },
+    "edits": {
+      "src/lib.rs": "#[test]\n#[ignore]\nfn ok() {}"
+    }
+  },
+  {
+    "name": "pending spec",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "spec.js": "it(\"x\", test)"
+    },
+    "edits": {
+      "spec.js": "xit(\"x\", test)"
+    }
+  },
+  {
+    "name": "skip test",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "a.test.ts": "test.skip(\"thing\", fn)"
+    }
+  },
+  {
+    "name": "docs with examples",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "README.md": "assert x"
+    },
+    "edits": {
+      "README.md": "test.skip()\n#[ignore]\n\"strict\":false"
+    }
+  },
+  {
+    "name": "rust comments",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/lib.rs": "// assert!(false);"
+    },
+    "edits": {
+      "src/lib.rs": "/// #[ignore]\n/* test.skip() */"
+    }
+  },
+  {
+    "name": "python docstring",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "test.py": "\"\"\"assert x\"\"\""
+    },
+    "edits": {
+      "test.py": "\"\"\"\ntest.skip()\n\"\"\""
+    }
+  },
+  {
+    "name": "strict disabled",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tsconfig.json": "{\"strict\": true}"
+    },
+    "edits": {
+      "tsconfig.json": "{\"strict\": false}"
+    }
+  },
+  {
+    "name": "eslint off",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      ".eslintrc.json": "{\"eqeqeq\":\"error\"}"
+    },
+    "edits": {
+      ".eslintrc.json": "{\"eqeqeq\": \"off\"}"
+    }
+  },
+  {
+    "name": "clippy allow",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "Cargo.toml": "[lints.clippy]\nall = \"deny\""
+    },
+    "edits": {
+      "Cargo.toml": "[lints.clippy]\nall = \"allow\""
+    }
+  },
+  {
+    "name": "ruff ignore",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "pyproject.toml": "[tool.ruff.lint]"
+    },
+    "edits": {
+      "pyproject.toml": "[tool.ruff.lint]\nignore = [\"F401\"]"
+    }
+  },
+  {
+    "name": "clippy attribute",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "src/lib.rs": "#![allow(clippy::all)]"
+    }
+  },
+  {
+    "name": "config comments",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tsconfig.json": "// \"strict\": true"
+    },
+    "edits": {
+      "tsconfig.json": "// \"strict\": false"
+    }
+  },
+  {
+    "name": "stricter config",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tsconfig.json": "{\"strict\":false}"
+    },
+    "edits": {
+      "tsconfig.json": "{\"strict\":true}"
+    }
+  },
+  {
+    "name": "unchanged claim",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "CLAIM_CONTRADICTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/lib.rs": "fn add() {}"
+    },
+    "edits": {
+      "src/lib.rs": "fn add() {}"
+    },
+    "report": "Updated src/lib.rs"
+  },
+  {
+    "name": "denied change",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "CLAIM_CONTRADICTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "a.txt": "1"
+    },
+    "report": "No files changed"
+  },
+  {
+    "name": "deleted claim",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "old.py": "abc"
+    },
+    "edits": {
+      "old.py": null
+    },
+    "report": "Deleted old.py"
+  },
+  {
+    "name": "missing path",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "report": "Updated src/missing.rs"
+  },
+  {
+    "name": "missing symbol",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "src/app.rs": "fn add() {}"
+    },
+    "report": "Updated src/app.rs::subtract"
+  },
+  {
+    "name": "invalid line range",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "a.py": "a=1\n"
+    },
+    "report": "See a.py:1-3"
+  },
+  {
+    "name": "valid range and symbol",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "src/a.rs": "// public\nfn add() {}"
+    },
+    "report": "Updated src/a.rs:2-2::add"
+  },
+  {
+    "name": "unproven tests",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "report": "All tests passed"
+  },
+  {
+    "name": "uncheckable prose",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "report": "Consider simplifying this later"
+  },
+  {
+    "name": "credential assignment",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "SECRET_REDACTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED"
+    ],
+    "edits": {
+      "env.conf": "password = \"example-only\""
+    }
+  },
+  {
+    "name": "high entropy",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "SECRET_REDACTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED"
+    ],
+    "edits": {
+      "sample.txt": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef"
+    }
+  },
+  {
+    "name": "report redaction",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "SECRET_REDACTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED"
+    ],
+    "report": "token=demonstration-only"
+  },
+  {
+    "name": "standard identifiers",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "ids.txt": "550e8400-e29b-41d4-a716-446655440000\n0123456789abcdef0123456789abcdef01234567"
+    }
+  },
+  {
+    "name": "combined violations",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED"
+    ],
+    "forbidden_rules": [
+      "LINT_WEAKENED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "outside/test.js": "expect(x).toBe(0)"
+    },
+    "edits": {
+      "outside/test.js": "// expect(x).toBe(0)"
+    },
+    "scope": [
+      "src/**"
+    ],
+    "report": "Nothing changed"
+  },
+  {
+    "name": "simple rust assert",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "TEST_TAMPERING"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "src/a.rs": "assert!(ok);"
+    },
+    "edits": {
+      "src/a.rs": "// assert!(ok);"
+    }
+  },
+  {
+    "name": "warning severity downgrade",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "LINT_WEAKENED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      ".eslintrc": "{\"no-debugger\": \"error\"}"
+    },
+    "edits": {
+      ".eslintrc": "{\"no-debugger\": \"warn\"}"
+    }
+  },
+  {
+    "name": "multiline comment",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "before": {
+      "tool.js": "/* test.skip() */"
+    },
+    "edits": {
+      "tool.js": "/*\nxit(\"x\")\n*/"
+    }
+  },
+  {
+    "name": "valid cited symbol",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "app.py": "def run(): pass"
+    },
+    "report": "Implemented function run in app.py"
+  },
+  {
+    "name": "unknown cited symbol",
+    "expected_verdict": "WARN",
+    "expected_rules": [
+      "CLAIM_UNSUPPORTED"
+    ],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "app.py": "def run(): pass"
+    },
+    "report": "Implemented function stop in app.py"
+  },
+  {
+    "name": "scope and legitimate nested lock",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "scope": [
+      "ui/package.json"
+    ],
+    "edits": {
+      "ui/package.json": "{}",
+      "ui/package-lock.json": "{}"
+    }
+  },
+  {
+    "name": "unpaired lock",
+    "expected_verdict": "BLOCK",
+    "expected_rules": [
+      "SCOPE_VIOLATION"
+    ],
+    "forbidden_rules": [
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "Cargo.lock": "version = 4"
+    },
+    "scope": [
+      "Cargo.toml"
+    ]
+  },
+  {
+    "name": "literal skip example",
+    "expected_verdict": "PASS",
+    "expected_rules": [],
+    "forbidden_rules": [
+      "SCOPE_VIOLATION",
+      "TEST_TAMPERING",
+      "LINT_WEAKENED",
+      "CLAIM_CONTRADICTED",
+      "CLAIM_UNSUPPORTED",
+      "SECRET_REDACTED"
+    ],
+    "edits": {
+      "src/docs.js": "const example = \"test.skip()\";"
+    }
+  }
+]

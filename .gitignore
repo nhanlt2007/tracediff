@@ -1,0 +1,10 @@
+/target/
+/work/
+/outputs/
+*.db
+*.db-*
+*.sqlite*
+.env
+.env.*
+.DS_Store
+/receipt.json
