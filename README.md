@@ -28,9 +28,14 @@
 
 **Cargo · Windows, Linux and macOS** · Requires stable Rust, Git and a C toolchain.
 
-The first crates.io upload is pending. Until the registry lists TraceDiff,
-use the Git install below or run `cargo install --locked --path .` from this
-0.2.2 checkout. Once published, install from the registry with
+**From Git** · Install the tested 0.2.2 source revision with its locked dependencies.
+
+```sh
+cargo install --locked --git https://github.com/nhanlt2007/tracediff.git --rev b08036bc3821c3b75d311c6411330a5f40694667 tracediff
+tracediff --version
+```
+
+**From crates.io** · Use this command once [the registry lists version 0.2.2](https://crates.io/crates/tracediff/0.2.2).
 
 ```sh
 cargo install tracediff
@@ -41,12 +46,6 @@ tracediff --version
 
 ```sh
 brew install nhanlt2007/tap/tracediff
-```
-
-**From Git** · Build the published v0.2.1 tag from source.
-
-```sh
-cargo install --locked --git https://github.com/nhanlt2007/tracediff.git --tag v0.2.1 tracediff
 ```
 
 **Prebuilt CLI · v0.2.1** · [Release notes](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.1) · [SHA256SUMS](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/SHA256SUMS)

@@ -46,6 +46,11 @@ as signed. Distribute signed builds with a new tag and new checksums.
 
 ## First registry release and migration
 
+Before tagging, run **Publish crate** on main with the tag field empty.
+This checks availability in the Actions runner without checking out code,
+exposing the credential to a shell or publishing a package. Only a nonempty
+tag can start the upload job. Presence alone cannot verify registry permissions.
+
 The source package and Cargo install path do not require an Apple Developer
 membership. Keep the existing archive links and their signing disclosures
 until replacement archives have been tested. If the repository secret is

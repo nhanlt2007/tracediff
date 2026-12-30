@@ -3,18 +3,34 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published release tag to verify and publish to crates.io
+        description: Leave blank to check configuration only, or enter the published tag to upload
         type: string
-        required: true
+        required: false
 permissions:
   contents: read
 concurrency:
   group: publish-crate
   cancel-in-progress: false
 jobs:
-  publish:
-    runs-on: ubuntu-latest
+  preflight:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Check whether the registry credential is configured
+        env:
+          CONFIGURED: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo "::error::No crates.io publishing credential available to this workflow."
+            exit 1
+          fi
+          echo "Credential present. Authorization is checked only during publish."
+  publish:
+    needs: preflight
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && inputs.tag != ''
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
