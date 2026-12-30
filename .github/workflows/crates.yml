@@ -35,8 +35,14 @@ jobs:
       - name: Verify the package and record its checksum
         run: |
           set -euo pipefail
+          cargo package --locked
+          file="tracediff-$VERSION.crate"
+          cp "target/package/$file" "$RUNNER_TEMP/expected.crate"
+          sha256sum "$RUNNER_TEMP/expected.crate" > "$RUNNER_TEMP/expected.sha256"
           cargo publish --locked --dry-run
-          sha256sum "target/package/tracediff-$VERSION.crate" > "$RUNNER_TEMP/expected.sha256"
+          if [[ -f "target/package/tmp-crate/$file" ]]; then
+            cmp "$RUNNER_TEMP/expected.crate" "target/package/tmp-crate/$file"
+          fi
       - name: Publish only this package
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
@@ -49,7 +55,7 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/expected.sha256"
           file="tracediff-$VERSION.crate"
           curl -fsSL --retry 5 --retry-all-errors "https://static.crates.io/crates/tracediff/$file" -o "$RUNNER_TEMP/$file"
-          cmp "target/package/$file" "$RUNNER_TEMP/$file"
+          cmp "$RUNNER_TEMP/expected.crate" "$RUNNER_TEMP/$file"
           digest=$(sha256sum "$RUNNER_TEMP/$file" | cut -d' ' -f1)
           for delay in 1 2 4 8 16 32; do
             if curl -fsS https://index.crates.io/tr/ac/tracediff | jq -se --arg v "$VERSION" --arg sha "$digest" \
