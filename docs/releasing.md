@@ -43,3 +43,26 @@ as signed. Distribute signed builds with a new tag and new checksums.
    The workflow verifies that the tag points to that commit. Revoke the token
    after use. Prefer [trusted publishing](https://crates.io/docs/trusted-publishing)
    for subsequent releases once the owner has configured it on crates.io.
+
+## First registry release and migration
+
+The source package and Cargo install path do not require an Apple Developer
+membership. Keep the existing archive links and their signing disclosures
+until replacement archives have been tested. If the repository secret is
+absent, stop before creating a tag or release. Leave the package staged for a
+future release and use the dry run to check the exact source on main.
+
+For the first upload, only the publish step receives the registry credential.
+The workflow compares the dry-run archive, the uploaded package and the
+registry index SHA-256. It tests the documented install in a new Cargo home.
+A verification failure after upload may leave a published version. Check the
+index and workflow log before retrying. A published version is immutable.
+
+After the first verified upload, revoke the bootstrap token and delete its
+repository secret. In the crate settings, add a GitHub trusted publisher for
+owner `nhanlt2007`, repository `tracediff`, workflow filename `crates.yml`.
+Grant the publish job `id-token: write` alongside `contents: read`. Exchange the
+job identity with the official `rust-lang/crates-io-auth-action` pinned to a
+reviewed commit and pass the short-lived output to the publish step. Match
+any protected environment name on both sides. Retain the tag and checksum checks.
+See the [crates.io setup guide](https://crates.io/docs/trusted-publishing/).

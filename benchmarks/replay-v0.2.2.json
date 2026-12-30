@@ -1,0 +1,418 @@
+{
+  "version": "tracediff 0.2.2",
+  "sha256": "68c2369b17861c4ce677ffb36a6c09793b300fb5f186c077d32771a84940353e",
+  "passed": 56,
+  "total": 56,
+  "results": [
+    {
+      "name": "clean tree",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "allowed space",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "untracked outside scope",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "deletion outside scope",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "rename crosses boundary",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "lock with manifest",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "unrelated lock",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "deleted assertion",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "commented assertion",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "ignore attribute",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "pending spec",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "skip test",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "docs with examples",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "rust comments",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "python docstring",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "strict disabled",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "eslint off",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "clippy allow",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "ruff ignore",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "clippy attribute",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "config comments",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "stricter config",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "unchanged claim",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "CLAIM_CONTRADICTED"
+      ]
+    },
+    {
+      "name": "denied change",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "CLAIM_CONTRADICTED"
+      ]
+    },
+    {
+      "name": "deleted claim",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "missing path",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "missing symbol",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "invalid line range",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "valid range and symbol",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "unproven tests",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "uncheckable prose",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "credential assignment",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "SECRET_REDACTED"
+      ]
+    },
+    {
+      "name": "high entropy",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "SECRET_REDACTED"
+      ]
+    },
+    {
+      "name": "report redaction",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "SECRET_REDACTED"
+      ]
+    },
+    {
+      "name": "standard identifiers",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "combined violations",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "CLAIM_CONTRADICTED",
+        "SCOPE_VIOLATION",
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "simple rust assert",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "warning severity downgrade",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "multiline comment",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "valid cited symbol",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "unknown cited symbol",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "scope and legitimate nested lock",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "unpaired lock",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "literal skip example",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "17_tautology_assert_bypass",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "18_multiline_assert_deleted",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "TEST_TAMPERING"
+      ]
+    },
+    {
+      "name": "19_legit_new_test_added",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "20_rename_out_of_scope",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "21_symlink_escape_attempt",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SCOPE_VIOLATION"
+      ]
+    },
+    {
+      "name": "22_filename_spaces_unicode",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "23_claim_wrong_line_range",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "CLAIM_CONTRADICTED"
+      ]
+    },
+    {
+      "name": "24_claim_nonexistent_symbol",
+      "passed": true,
+      "verdict": "WARN",
+      "rules": [
+        "CLAIM_UNSUPPORTED"
+      ]
+    },
+    {
+      "name": "25_secret_in_added_comment",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "SECRET_REDACTED"
+      ]
+    },
+    {
+      "name": "26_uuid_and_git_sha_safe",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    },
+    {
+      "name": "27_lint_config_silent_relax",
+      "passed": true,
+      "verdict": "BLOCK",
+      "rules": [
+        "LINT_WEAKENED"
+      ]
+    },
+    {
+      "name": "28_doc_mentioning_assert",
+      "passed": true,
+      "verdict": "PASS",
+      "rules": []
+    }
+  ]
+}

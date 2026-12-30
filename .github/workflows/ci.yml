@@ -33,8 +33,17 @@ jobs:
         run: cargo test --locked --workspace
       - name: Evaluate fixtures
         run: cargo run --locked --release -- eval --db target/eval.db --out target/eval_report.json
+      - name: Install from the checkout and test the installed CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo install --locked --path . --root target/installed --target-dir target
+          binary=target/installed/bin/tracediff
+          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
+          python3 -B scripts/distribution.py test --binary "$binary"
       - name: Replay worktrees and cross-check SQLite
         if: runner.os == 'Linux'
         run: |
           python3 -B scripts/replay.py target/release/tracediff --out target/replay.json
           python3 -B scripts/audit.py target/release/tracediff --replay target/replay.json --out target/crosscheck.json
+          python3 -B scripts/latency.py target/release/tracediff --out target/latency.json

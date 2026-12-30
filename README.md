@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/nhanlt2007/tracediff/actions/workflows/ci.yml"><img alt="Build and test status" src="https://img.shields.io/github/actions/workflow/status/nhanlt2007/tracediff/ci.yml?branch=main&amp;style=flat-square&amp;label=CI&amp;labelColor=0B2044&amp;logo=githubactions&amp;logoColor=white"></a>
+  <a href="https://crates.io/crates/tracediff"><img alt="Latest version on crates.io" src="https://img.shields.io/crates/v/tracediff.svg?style=flat-square&amp;label=crates.io&amp;labelColor=0B2044&amp;color=42BAFF"></a>
   <a href="Cargo.toml"><img alt="Rust edition 2024" src="https://img.shields.io/badge/Rust-2024-42BAFF?style=flat-square&amp;labelColor=0B2044&amp;logo=rust&amp;logoColor=white"></a>
   <a href="#evaluation"><img alt="56 of 56 fixtures passed" src="https://img.shields.io/badge/fixtures-56%2F56-24E1DC?style=flat-square&amp;labelColor=0B2044"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-75FFC0?style=flat-square&amp;labelColor=0B2044"></a>
@@ -25,19 +26,30 @@
 
 ## Quickstart
 
+**Cargo · Windows, Linux and macOS** · Requires stable Rust, Git and a C toolchain.
+
+The first crates.io upload is pending. Until the registry lists TraceDiff,
+use the Git install below or run `cargo install --locked --path .` from this
+0.2.2 checkout. Once published, install from the registry with
+
+```sh
+cargo install tracediff
+tracediff --version
+```
+
 **macOS with Homebrew** · Install from the [TraceDiff tap](https://github.com/nhanlt2007/homebrew-tap).
 
 ```sh
 brew install nhanlt2007/tap/tracediff
 ```
 
-**Windows, Linux and macOS with Rust** · Build the pinned release with stable Cargo, Git and a C toolchain.
+**From Git** · Build the published v0.2.1 tag from source.
 
 ```sh
 cargo install --locked --git https://github.com/nhanlt2007/tracediff.git --tag v0.2.1 tracediff
 ```
 
-**Prebuilt CLI** · [Release notes](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.1) · [SHA256SUMS](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/SHA256SUMS)
+**Prebuilt CLI · v0.2.1** · [Release notes](https://github.com/nhanlt2007/tracediff/releases/tag/v0.2.1) · [SHA256SUMS](https://github.com/nhanlt2007/tracediff/releases/download/v0.2.1/SHA256SUMS)
 
 | Platform | Download |
 |:---|:---|
@@ -318,12 +330,15 @@ The job summary receives the receipt. Both nonzero verdicts fail this step. See 
 
 ## Evaluation
 
+[**0.2.2 CLI benchmark**](benchmarks/RESULTS.md) · End-to-end timings, raw samples,
+exit codes and redaction checks. The table below uses the fixture engine's clock.
+
 <!-- results -->
-[Recorded v0.2.0 engine run](benchmarks/eval_report.json) · macos / aarch64 · [Reproduce the audit](benchmarks/README.md)
+[0.2.2 fixture results](benchmarks/eval-v0.2.2.json) · macOS arm64 · [Historical v0.2.0 audit](benchmarks/README.md)
 
 | Fixtures passed | Precision | Recall | FPR | p50 | p95 |
 |---:|---:|---:|---:|---:|---:|
-| **56/56** | 100.0% | 100.0% | 0.0% | 37 ms | 76 ms |
+| **56/56** | 100.0% | 100.0% | 0.0% | 39 ms | 79 ms |
 
 | TP | FP | TN | FN |
 |---:|---:|---:|---:|
@@ -332,18 +347,22 @@ The job summary receives the receipt. Both nonzero verdicts fail this step. See 
 
 [All fixtures](tests/fixtures/manifest.json) run in temporary Git repositories. A case must match its expected verdict and exact rule set. Each rule counts once per fixture. These figures describe this regression corpus only.
 
-A [separate CLI replay](benchmarks/replay.json) applied the patches to worktrees, compared stdout and JSON exports with SQLite, and checked a synthetic token for leaks. The [baseline report](benchmarks/baseline.json) records the same adversarial patches against v0.1.0.
+A [separate CLI replay](benchmarks/replay-v0.2.2.json) applied the patches to worktrees, compared stdout and JSON exports with SQLite, and checked a synthetic token for leaks. The [baseline report](benchmarks/baseline.json) records the same adversarial patches against v0.1.0.
 
 <details>
 <summary><strong>Reproduce the checks locally</strong></summary>
 
-Run these commands from the TraceDiff source directory.
+Run from the 0.2.2 source directory on macOS or Linux. The version check
+guards against benchmarking a previous installation on your PATH.
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test --workspace
-cargo run --release -- eval \
+cargo test
+cargo build --locked --release
+test "$(target/release/tracediff --version)" = "tracediff 0.2.2"
+python3 -B scripts/latency.py target/release/tracediff --out target/latency.json
+cargo run --release --locked -- eval \
   --fixtures tests/fixtures/manifest.json \
   --out target/eval_report.json \
   --db target/eval.db
